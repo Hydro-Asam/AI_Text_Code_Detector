@@ -1,4 +1,5 @@
 import math
+import os
 import re
 import sys
 import torch
@@ -10,21 +11,55 @@ _tokenizer = None
 _model = None
 
 
+def clean_text(text: str) -> str:
+    """Czyści tekst z podstawowych śmieci formatowania i nadmiarowych spacji."""
+    # Usuwamy znaczniki Markdown (*, _, `, #)
+    cleaned = re.sub(r"[*_`#]+", "", text)
+    # Zamieniamy wielokrotne białe znaki (nowe linie, tabulatory, spacje) na pojedynczą spację
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    return cleaned.strip()
+
+
 def split_sentences(text: str) -> list[str]:
-    """Dzieli tekst na zdania po znakach końca zdania (. ! ?)."""
-    parts = re.split(r"(?<=[.!?])\s+", text.strip())
-    return [part.strip() for part in parts if part.strip()]
+    """
+    Dzieli tekst na zdania po znakach (. ! ?), ignorując kropki w liczbach
+    dziesiętnych oraz najczęstszych polskich skrótach.
+    """
+    cleaned = clean_text(text)
+    if not cleaned:
+        return []
+
+    # Tymczasowo zamieniamy kropki w liczbach (np. 23.86 -> 23<DOT>86)
+    protected = re.sub(r"(?<=\d)\.(?=\d)", "<DOT>", cleaned)
+
+    # Tymczasowo zamieniamy kropki w typowych skrótach
+    abbreviations = [
+        r"np\.", r"tzn\.", r"itd\.", r"itp\.", r"ok\.",
+        r"dr\.", r"mgr\.", r"inż\.", r"prof\.", r"ul\.",
+        r"r\.", r"w\.", r"s\.", r"S\.A\.", r"Sp\."
+    ]
+    for abbr in abbreviations:
+        protected = re.sub(
+            rf"\b({abbr})",
+            lambda m: m.group(1).replace(".", "<DOT>"),
+            protected,
+            flags=re.IGNORECASE,
+        )
+
+    # Dzielimy po . ! ? po których występuje spacja (i najlepiej wielka litera lub cyfra)
+    parts = re.split(r"(?<=[.!?])\s+", protected)
+
+    # Przywracamy kropki i czyścimy puste elementy
+    return [part.replace("<DOT>", ".").strip() for part in parts if part.strip()]
 
 
 def count_words(sentence: str) -> int:
-    """Liczy słowa w pojedynczym zdaniu."""
+    """Liczy słowa w pojedynczym zdaniu (ignoruje same znaki interpunkcyjne)."""
     return len(re.findall(r"\b\w+\b", sentence))
 
 
 def calculate_burstiness(text: str) -> dict[str, float | int | list[int]]:
-    """
-    Liczy podstawowe metryki burstiness na bazie długości zdań (w słowach).
-    """
+    """Liczy podstawowe metryki burstiness na bazie długości zdań (w słowach)."""
     sentences = split_sentences(text)
     lengths = [count_words(s) for s in sentences if count_words(s) > 0]
 
@@ -57,7 +92,7 @@ def _load_model(model_name: str = MODEL_NAME):
     """Ładuje tokenizer i model leniwie przy pierwszym wywołaniu."""
     global _tokenizer, _model
     if _tokenizer is None or _model is None:
-        print(f"Ładuję model {model_name} (pierwsze uruchomienie pobierze wagi)...")
+        print(f"[INFO] Ładuję model {model_name}...")
         _tokenizer = AutoTokenizer.from_pretrained(model_name)
         _model = AutoModelForCausalLM.from_pretrained(model_name)
         _model.eval()
@@ -65,11 +100,8 @@ def _load_model(model_name: str = MODEL_NAME):
 
 
 def calculate_perplexity(text: str, model_name: str = MODEL_NAME) -> float:
-    """
-    Liczy perplexity tekstu dla polskiego modelu językowego.
-    Niższa wartość = tekst bardziej przewidywalny dla modelu.
-    """
-    cleaned = text.strip()
+    """Liczy perplexity oczyszczonego tekstu dla polskiego modelu językowego."""
+    cleaned = clean_text(text)
     if not cleaned:
         return 0.0
 
@@ -87,17 +119,88 @@ def calculate_perplexity(text: str, model_name: str = MODEL_NAME) -> float:
     return round(math.exp(loss.item()), 2)
 
 
-if __name__ == "__main__":
-    print("Wpisz lub wklej tekst po polsku.")
-    print("Gdy skończysz, w nowej linii wciśnij Ctrl+D:")
+def read_input_text() -> str:
+    """Wczytuje tekst z pliku (jeśli podano jako argument) lub ze stdin."""
+    if len(sys.argv) > 1:
+        file_path = sys.argv[1]
+        if not os.path.isfile(file_path):
+            print(f"[BŁĄD] Nie znaleziono pliku: {file_path}")
+            sys.exit(1)
+        with open(file_path, "r", encoding="utf-8") as f:
+            return f.read()
 
-    user_text = sys.stdin.read()
+    print("Wpisz lub wklej tekst po polsku (zakończ Ctrl+D):")
+    return sys.stdin.read()
+
+def estimate_ai_probability(
+    burst_data: dict[str, float | int | list[int]],
+    perplexity: float,
+) -> dict[str, float | str]:
+    """
+    Zwraca orientacyjny, heurystyczny szacunek (w procentach) podobieństwa
+    tekstu do stylu AI na podstawie burstiness i perplexity.
+    To uproszczona reguła pokazowa, nie model klasyfikujący.
+    """
+    sentence_count = int(burst_data.get("sentence_count", 0))
+    burstiness = float(burst_data.get("burstiness", 0.0))
+
+    if sentence_count == 0 or perplexity <= 0:
+        return {
+            "ai_percent": 0.0,
+            "confidence": "brak danych",
+            "note": "Za mało danych, aby oszacować styl tekstu.",
+        }
+
+    # 1. Punktacja z burstiness: im niższe burstiness, tym bardziej równy rytm (bliżej AI)
+    # burstiness <= 0.25 -> ~85 pkt | burstiness >= 0.75 -> ~10 pkt
+    if burstiness <= 0.25:
+        burst_score = 85.0
+    elif burstiness >= 0.75:
+        burst_score = 10.0
+    else:
+        burst_score = 85.0 - ((burstiness - 0.25) / (0.75 - 0.25)) * 75.0
+
+    # 2. Punktacja z perplexity: bardzo niska perpleksja bywa bardziej "modelowa",
+    # bardzo wysoka częściej oznacza szum, nietypowy język lub człowieka
+    if perplexity <= 30.0:
+        ppl_score = 70.0
+    elif perplexity <= 60.0:
+        ppl_score = 55.0
+    elif perplexity <= 110.0:
+        ppl_score = 35.0
+    else:
+        ppl_score = 15.0
+
+    # Łączymy sygnały (burstiness ma tu większą wagę niż pojedyncze PPL z małego GPT-2)
+    raw_percent = (0.65 * burst_score) + (0.35 * ppl_score)
+
+    # Tłumienie skrajności przy bardzo krótkim tekście
+    if sentence_count < 4:
+        raw_percent = 50.0 + (raw_percent - 50.0) * 0.5
+        confidence = "niska (krótki tekst)"
+    elif sentence_count < 8:
+        confidence = "umiarkowana"
+    else:
+        confidence = "wyższa (ale nadal szacunek)"
+
+    ai_percent = round(max(0.0, min(100.0, raw_percent)), 1)
+
+    return {
+        "ai_percent": ai_percent,
+        "confidence": confidence,
+        "note": "Szacunek heurystyczny — traktuj jako wskazówkę, nie dowód.",
+    }
+
+
+if __name__ == "__main__":
+    user_text = read_input_text()
 
     if not user_text.strip():
         print("Nie podano żadnego tekstu — nic nie policzono.")
     else:
         burst = calculate_burstiness(user_text)
         ppl = calculate_perplexity(user_text)
+        ai_estimate = estimate_ai_probability(burst, ppl)
 
         print("\n--- WYNIK ---")
         print("Liczba zdań:", burst["sentence_count"])
@@ -106,3 +209,5 @@ if __name__ == "__main__":
         print("Odchylenie std:", burst["std_dev"])
         print("Burstiness:", burst["burstiness"])
         print("Perplexity:", ppl)
+        print(f"Szacunek AI: {ai_estimate['ai_percent']}% ({ai_estimate['confidence']})")
+        print("Uwaga:", ai_estimate["note"])
