@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detektor Tekstów AI — Styl UMG</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="page-wrapper">
+        <header class="top-banner">
+            <span>DETEKTOR TEKSTÓW AI — ANALIZA STYLOMETRYCZNA</span>
+        </header>
+
+        <main class="card">
+            <h1>Analizator tekstu AI / Człowiek</h1>
+            <p class="subtitle">
+                Wklej tekst w języku polskim, aby obliczyć statystyki zdań, wskaźnik Burstiness,
+                Perplexity (Polish GPT-2) oraz orientacyjny szacunek udziału AI.
+            </p>
+
+            <div class="editor-box">
+                <textarea
+                    id="text-input"
+                    maxlength="20000"
+                    placeholder="Wklej tutaj tekst do analizy..."
+                ></textarea>
+                <div class="editor-footer">
+                    <span id="stat-words">Słów: 0</span>
+                    <span id="stat-lines">Linii: 1</span>
+                    <span id="stat-chars">Znaków: 0 / 20000</span>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button id="btn-analyze" class="btn btn-primary" type="button">
+                    Analizuj tekst
+                </button>
+                <button id="btn-clear" class="btn btn-secondary" type="button">
+                    Wyczyść
+                </button>
+            </div>
+
+            <div id="status-box" class="status-box hidden"></div>
+
+            <section id="results-section" class="results-section hidden">
+                <div class="results-header">
+                    <h2>Wyniki analizy</h2>
+                    <span id="confidence-badge" class="badge">—</span>
+                </div>
+
+                <div class="ai-meter-card">
+                    <div class="ai-meter-top">
+                        <span class="ai-meter-label">Szacowany stopień podobieństwa do AI</span>
+                        <span id="res-ai-percent" class="ai-meter-value">0.0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div id="res-ai-bar" class="progress-fill" style="width: 0%;"></div>
+                    </div>
+                    <p id="res-note" class="ai-meter-note"></p>
+                </div>
+
+                <div class="metrics-grid">
+                    <div class="metric-tile">
+                        <span class="metric-label">Ilość słów</span>
+                        <span id="res-words" class="metric-value">0</span>
+                    </div>
+                    <div class="metric-tile">
+                        <span class="metric-label">Ilość zdań</span>
+                        <span id="res-sentences" class="metric-value">0</span>
+                    </div>
+                    <div class="metric-tile">
+                        <span class="metric-label">Średnia długość zdania</span>
+                        <span id="res-mean" class="metric-value">0.0</span>
+                    </div>
+                    <div class="metric-tile">
+                        <span class="metric-label">Odchylenie std (σ)</span>
+                        <span id="res-std" class="metric-value">0.0</span>
+                    </div>
+                    <div class="metric-tile">
+                        <span class="metric-label">Burstiness</span>
+                        <span id="res-burstiness" class="metric-value">0.0000</span>
+                    </div>
+                    <div class="metric-tile">
+                        <span class="metric-label">Perplexity</span>
+                        <span id="res-perplexity" class="metric-value">0.00</span>
+                    </div>
+                </div>
+
+                <div class="log-box">
+                    <div class="log-title">Szczegóły pomiaru (długości kolejnych zdań i log):</div>
+                    <pre id="res-log"></pre>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,303 @@
+:root {
+    --bg-page: #f3f5f8;
+    --bg-card: #ffffff;
+    --navy-dark: #0a2240;
+    --navy-hover: #13345e;
+    --gold-accent: #b58d46;
+    --beige-btn: #f3efe6;
+    --beige-btn-border: #d8cdb8;
+    --beige-btn-hover: #e9e2d2;
+    --text-main: #111827;
+    --text-muted: #5a6577;
+    --border-light: #d7dee8;
+    --footer-bar: #eef1f5;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    line-height: 1.5;
+    padding: 0 16px 48px;
+}
+
+.page-wrapper {
+    max-width: 820px;
+    margin: 0 auto;
+}
+
+/* Górny granatowy pasek ze złotą linią jak na wzorze */
+.top-banner {
+    background-color: var(--navy-dark);
+    color: #ffffff;
+    padding: 15px 24px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    border-bottom: 3px solid var(--gold-accent);
+    margin-bottom: 24px;
+}
+
+/* Główna biała karta */
+.card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    padding: 28px 30px;
+    box-shadow: 0 2px 8px rgba(10, 34, 64, 0.05);
+}
+
+.card h1 {
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--navy-dark);
+    margin-bottom: 6px;
+}
+
+.subtitle {
+    font-size: 13.5px;
+    color: var(--text-muted);
+    margin-bottom: 18px;
+}
+
+/* Pole tekstowe + dolny pasek liczników */
+.editor-box {
+    border: 1px solid #c9d2df;
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: #ffffff;
+    transition: border-color 0.15s ease;
+}
+
+.editor-box:focus-within {
+    border-color: var(--navy-dark);
+}
+
+textarea#text-input {
+    width: 100%;
+    min-height: 220px;
+    border: none;
+    outline: none;
+    resize: vertical;
+    padding: 14px 16px;
+    font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    font-size: 13.5px;
+    color: var(--text-main);
+    display: block;
+}
+
+.editor-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--footer-bar);
+    border-top: 1px solid var(--border-light);
+    padding: 6px 14px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+/* Przyciski */
+.actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.btn {
+    padding: 9px 18px;
+    font-size: 13.5px;
+    font-weight: 600;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn-primary {
+    background-color: var(--navy-dark);
+    color: #ffffff;
+    border: 1px solid var(--navy-dark);
+}
+
+.btn-primary:hover:not(:disabled) {
+    background-color: var(--navy-hover);
+}
+
+.btn-secondary {
+    background-color: var(--beige-btn);
+    color: #2c2519;
+    border: 1px solid var(--beige-btn-border);
+}
+
+.btn-secondary:hover:not(:disabled) {
+    background-color: var(--beige-btn-hover);
+}
+
+/* Komunikaty statusu / błędów */
+.status-box {
+    margin-top: 16px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    background-color: #fbf7ef;
+    border: 1px solid var(--gold-accent);
+    color: #5c4318;
+}
+
+.status-box.error {
+    background-color: #fef2f2;
+    border-color: #dc2626;
+    color: #991b1b;
+}
+
+.hidden {
+    display: none;
+}
+
+/* Sekcja wyników */
+.results-section {
+    margin-top: 26px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border-light);
+}
+
+.results-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.results-header h2 {
+    font-size: 17px;
+    color: var(--navy-dark);
+}
+
+.badge {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-color: var(--beige-btn);
+    border: 1px solid var(--beige-btn-border);
+    color: #4a3918;
+}
+
+/* Pasek wyniku AI */
+.ai-meter-card {
+    background-color: #f9fafb;
+    border: 1px solid var(--border-light);
+    border-left: 4px solid var(--gold-accent);
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+}
+
+.ai-meter-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+}
+
+.ai-meter-label {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--navy-dark);
+}
+
+.ai-meter-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--navy-dark);
+}
+
+.progress-track {
+    width: 100%;
+    height: 10px;
+    background-color: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--navy-dark), var(--gold-accent));
+    transition: width 0.35s ease;
+}
+
+.ai-meter-note {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+/* Siatka 6 metryk */
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.metric-tile {
+    background-color: #ffffff;
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.metric-label {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.metric-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--navy-dark);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Okno logów */
+.log-box {
+    background-color: #f8fafc;
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    padding: 12px 14px;
+}
+
+.log-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.log-box pre {
+    font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    font-size: 12.5px;
+    color: var(--text-main);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+@media (max-width: 640px) {
+    .metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

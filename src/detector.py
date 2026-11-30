@@ -65,6 +65,7 @@ def calculate_burstiness(text: str) -> dict[str, float | int | list[int]]:
 
     if not lengths:
         return {
+            "word_count": 0,
             "sentence_count": 0,
             "lengths": [],
             "mean": 0.0,
@@ -72,6 +73,7 @@ def calculate_burstiness(text: str) -> dict[str, float | int | list[int]]:
             "burstiness": 0.0,
         }
 
+    word_count = sum(lengths)
     sentence_count = len(lengths)
     mean = sum(lengths) / sentence_count
 
@@ -85,6 +87,7 @@ def calculate_burstiness(text: str) -> dict[str, float | int | list[int]]:
         "mean": round(mean, 2),
         "std_dev": round(std_dev, 2),
         "burstiness": round(burstiness, 4),
+        "word_count": word_count,
     }
 
 
