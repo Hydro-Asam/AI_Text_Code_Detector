@@ -92,7 +92,7 @@ def calculate_burstiness(text: str) -> dict[str, float | int | list[int]]:
 
 
 def _load_model(model_name: str = MODEL_NAME):
-    """Ładuje tokenizer i model leniwie przy pierwszym wywołaniu."""
+    """Ładuje tokenizer i model przy pierwszym wywołaniu."""
     global _tokenizer, _model
     if _tokenizer is None or _model is None:
         print(f"[INFO] Ładuję model {model_name}...")
@@ -201,14 +201,14 @@ def estimate_ai_probability(
     elif sentence_count < 8:
         confidence = "umiarkowana"
     else:
-        confidence = "wyższa (ale nadal szacunek)"
+        confidence = "wyższa"
 
     ai_percent = round(max(0.0, min(100.0, raw_percent)), 1)
 
     return {
         "ai_percent": ai_percent,
         "confidence": confidence,
-        "note": "Szacunek heurystyczny — traktuj jako wskazówkę, nie dowód.",
+        "note": "To tylko Szacunek! Traktuj jako wskazówkę, nie dowód.",
     }
 
 def calculate_stylometry(text: str) -> dict[str, float | int]:
