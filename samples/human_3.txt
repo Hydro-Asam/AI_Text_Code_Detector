@@ -1,0 +1,52 @@
+Nadawanie i odbiór sygnału telewizyjnego lub radiowego, może
+odbywać się metodą tradycyjną (transmisja naziemna - Terrestrial)
+lub drogą satelitarną (Satellite).
+Przenoszenie informacji za pomocą sygnału satelitarnego
+jest możliwe dzięki wykorzystaniu tzw. transponderów
+umieszczonych na sztucznych satelitach Ziemi.
+Transponder składa się z urządzenia odbiorczego, do którego
+dociera sygnał ze stacji naziemnej (łącze do góry „up-link”)
+i nadawczego, które emituje sygnał do określonego obszaru Ziemi
+( łącze na dół „down-link”). Początkowo istniał podział pasm satelitarnych.
+Satelity służące do rozpowszechniania programów radiowych
+i telewizyjnych miały pracować w paśmie, które obejmuje
+częstotliwości 11,7GHz do 12,5GHz, wykorzystując polaryzację kołową,
+natomiast satelity komunikacyjne miały wykorzystywać pasmo od
+10,7GHz do 11,7GHz z polaryzacją liniową.
+Obecnie ten podział już przestał obowiązywać. Coraz częściej te same
+satelity służą jako telekomunikacyjne oraz do przesyłania programów
+radiowo – telewizyjnych, w której to transmisji wykorzystywane jest
+pełne pasmo 10,7GHz do 12,5GHz (!!!obecnie rozszerzone do 12,75!!!)
+jednocześnie z polaryzacją poziomą i pionową.
+W przeciwieństwie do transmisji naziemnej (co zostało przejęte do
+systemów telewizji kablowej), gdzie szerokość kanału transmisyjnego
+wynosi 7MHz lub 8MHz, w transmisji satelitarnej, szerokość kanału
+wynosi 27MHz, 33MHz lub 36MHz.Sygnał telewizyjny przesyłany drogą satelitarną jest obecnie
+tylko cyfrowy. Parametrami tego sygnału są: częstotliwość, polaryzacja,
+szybkość transmisji SR (Symbol Rate) i metoda korekcji błędów FEC (Forward Error Correction). 
+Najważniejszymi parametrami określającymi jakość odbiór telewizji cyfrowej są:
+SL (Signal Level) - poziom odbieranego sygnału. Wskaźnik tego parametru posiada większość tunerów a
+jego wysoki poziom nie gwarantuje jeszcze odbioru, świadcząc raczej o poprawności połączeń i mocy
+sygnału łącznie z zakłóceniami.
+SQ (Signal Quality) - jakość odbieranego sygnału. Wykres tego parametru (również stosowany w
+większości odbiorników) daje nam informację o możliwościach odbioru a jest najczęściej wypadkową
+BER i siły sygnału użytecznego.
+FEC (Forward Error Correction) - metoda korekcji błędów przy cyfrowych transmisjach - poprawność
+przekazywanej informacji np. wartość FEC=7/8 oznacza, że na każde 8 bitów, aż 7 to informacje, a tylko
+jeden służy do korekcji. Parametr ten podaje ile bitów nadmiarowych jest w sygnale, a ich
+przeznaczeniem jest naprawa uszkodzonych danych powstałych w wyniku zakłóceń.
+SR (Symbol Rate) - szybkość transmisji symboli w ciągu sekundy. 1 symbol przybiera wartość np. 2
+bitów (dla modulacji QPSK) czy 3 bitów (dla modulacji 8PSK). Im większa wartość SR tym więcej danych
+można przesłać - co za tym idzie na danej częstotliwości można zmieścić więcej kanałów. Parametr
+podawany dla każdej transmisji cyfrowej w MS/s, np. 27,5MS/s lub kS/s, np. 27500.
+Każdy odbiornik cyfrowy ma podany zakres SR, najczęściej od 1MS/s lub 2MS/s do 30-45MS/s
+BER (Bit Error Rate) - bitowa stopa błędów transmisji określająca prawdopodobieństwo wystąpienia
+przekłamania w strumieniu przesyłanych informacji. Wskaźnik BER jest obliczany jako stosunek liczby
+bitów przekłamanych po stronie odbiorczej do całkowitej liczby bitów transmitowanych przez medium.
+Ten parametr decyduje o jakości i możliwości odbioru programów nadawanych cyfrowo. Przykładowo
+BER równy 10-9 oznacza, że tylko jeden na miliard przesłanych bitów może być przekłamany.
+C/N (Carrier to Noise) - to stosunek napięcia sygnału wysokiej częstotliwości do napięcia szumów np.
+sygnału na wyjściu konwertera. Mierzony w dB (im wyższy tym teoretycznie lepszy) Ten parametr mówi
+ile razy moc częstotliwości nośnej jest większa od mocy szumów wzmacniacza.
+S/N (Signal to Noise) - to stosunek napięcia sygnału niskiej częstotliwości do napięcia szumów, np,
+sygnał wideo.

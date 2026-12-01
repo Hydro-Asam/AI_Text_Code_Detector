@@ -1,0 +1,41 @@
+Technologie transmisji danych przewodowych – skrętki, Ethernet i media kablowe
+Przewodowa transmisja danych jest podstawą współczesnych sieci komputerowych, telekomunikacji i automatyki przemysłowej. Pomimo rozwoju komunikacji bezprzewodowej ogromna część infrastruktury internetowej nadal opiera się na fizycznych przewodach. Jednym z najważniejszych mediów transmisyjnych jest skrętka komputerowa, wykorzystywana w sieciach Ethernet, systemach monitoringu, telefonii IP i wielu innych zastosowaniach.
+
+W przeciwieństwie do komunikacji radiowej, gdzie informacje przesyłane są za pomocą fal elektromagnetycznych w przestrzeni, transmisja przewodowa wykorzystuje sygnały elektryczne lub optyczne przemieszczające się w fizycznym medium.
+1. Rodzaje mediów transmisyjnych
+W telekomunikacji przewodowej wykorzystuje się kilka podstawowych rodzajów mediów transmisyjnych.
+
+Skrętka komputerowa (Twisted Pair) składa się z izolowanych przewodów miedzianych skręconych ze sobą parami. Jest podstawowym medium wykorzystywanym w lokalnych sieciach Ethernet. Jej popularność wynika z niskiej ceny, łatwości instalacji i stosunkowo dużej przepustowości.
+
+Kabel koncentryczny (Coaxial Cable) składa się z centralnej żyły przewodzącej, izolatora, ekranu oraz zewnętrznej powłoki ochronnej. Dzięki swojej konstrukcji dobrze ogranicza wpływ zakłóceń elektromagnetycznych. Jest wykorzystywany między innymi w telewizji kablowej, instalacjach antenowych i niektórych systemach transmisji danych.
+
+Światłowód (Optical Fiber) wykorzystuje impulsy świetlne do przesyłania informacji. Dane są przesyłane przez włókno wykonane ze szkła lub tworzywa sztucznego. Światłowody umożliwiają osiąganie bardzo dużych przepustowości i przesyłanie danych na znaczne odległości bez typowych problemów związanych z zakłóceniami elektromagnetycznymi.
+2. Skrętka komputerowa – budowa i zasada działania
+Skrętka jest przewodem składającym się najczęściej z ośmiu miedzianych żył, które tworzą cztery osobne pary. Każda para składa się z dwóch przewodów skręconych wokół siebie.
+
+Skręcenie przewodów nie jest przypadkowe. Jego głównym zadaniem jest ograniczenie wpływu zakłóceń elektromagnetycznych.
+
+Podczas przesyłania danych przez przewód powstaje pole elektromagnetyczne. Może ono oddziaływać na sąsiednie przewody, powodując zakłócenia określane jako przesłuchy (Crosstalk).
+
+Skręcenie przewodów powoduje, że zakłócenia indukowane w obu żyłach pary są w dużej mierze podobne. Dzięki odpowiedniemu sposobowi odbioru sygnału można je skutecznie ograniczyć.
+
+Ważną właściwością skrętki jest również transmisja różnicowa. Informacja przesyłana jest za pomocą różnicy napięć pomiędzy dwoma przewodami, a nie względem masy.
+
+Odbiornik mierzy różnicę napięć pomiędzy żyłami. Jeżeli zakłócenie elektromagnetyczne wpłynie podobnie na oba przewody, zostanie w dużej mierze odrzucone.
+
+To właśnie dlatego skrętka jest znacznie bardziej odporna na zakłócenia niż zwykły przewód dwużyłowy.
+3. Rodzaje skrętek i ich ekranowanie
+Skrętki występują w kilku konstrukcjach, różniących się przede wszystkim sposobem ekranowania.
+
+Najpopularniejsza jest U/UTP, czyli skrętka bez dodatkowego ekranu. Jest tania, elastyczna i powszechnie stosowana w instalacjach domowych.
+
+F/UTP posiada wspólny ekran wykonany z folii aluminiowej, otaczający wszystkie cztery pary.
+
+S/FTP wykorzystuje ekran zewnętrzny w postaci oplotu oraz dodatkowe ekrany foliowe poszczególnych par.
+Typ	Konstrukcja	Charakterystyka
+U/UTP	Brak ekranowania	Popularna instalacja domowa
+F/UTP	Folia wokół wszystkich par	Ograniczenie zakłóceń zewnętrznych
+S/UTP	Oplot wokół wszystkich par	Ekranowanie elektromagnetyczne
+SF/UTP	Oplot i folia	Podwójny ekran zewnętrzny
+U/FTP	Ekranowanie każdej pary folią	Ograniczenie przesłuchów
+S/FTP	Oplot oraz folie poszczególnych par	Wysoki poziom ekranowania
