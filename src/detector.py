@@ -22,35 +22,44 @@ def clean_text(text: str) -> str:
 
 def split_sentences(text: str) -> list[str]:
     """
-    Dzieli tekst na zdania po znakach (. ! ?), ignorując kropki w liczbach
-    dziesiętnych oraz najczęstszych polskich skrótach.
+    Dzieli tekst na zdania po znakach (. ! ? …), chroniąc wielokropki,
+    liczby oraz najczęstsze polskie skróty i oznaczenia.
     """
     cleaned = clean_text(text)
     if not cleaned:
         return []
 
-    # Tymczasowo zamieniamy kropki w liczbach (np. 23.86 -> 23<DOT>86)
-    protected = re.sub(r"(?<=\d)\.(?=\d)", "<DOT>", cleaned)
+    # Najpierw wielokropki (np. ... lub ..), żeby nie rozrywały jednego zdania
+    protected = re.sub(r"\.{2,}|…+", "<ELLIPSIS>", cleaned)
 
-    # Tymczasowo zamieniamy kropki w typowych skrótach
+    # Kropki w liczbach (np. 23.86, 10.000)
+    protected = re.sub(r"(?<=\d)\.(?=\d)", "<DOT>", protected)
+
+    # Numeracja na początku lub po spacji (np. "1. Wstęp" lub "a. Punkt")
+    protected = re.sub(r"(?:^|(?<=\s))(\d{1,3}|[a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ])\.(?=\s)", r"\1<DOT>", protected)
+
+    # Typowe polskie skróty
     abbreviations = [
-        r"np\.", r"tzn\.", r"itd\.", r"itp\.", r"ok\.",
-        r"dr\.", r"mgr\.", r"inż\.", r"prof\.", r"ul\.",
-        r"r\.", r"w\.", r"s\.", r"S\.A\.", r"Sp\."
+        r"np\.", r"tzn\.", r"itd\.", r"itp\.", r"ok\.", r"tj\.",
+        r"godz\.", r"zł\.", r"dr\.", r"mgr\.", r"inż\.", r"prof\.",
+        r"ul\.", r"r\.", r"w\.", r"s\.", r"S\.A\.", r"Sp\."
     ]
     for abbr in abbreviations:
         protected = re.sub(
-            rf"\b({abbr})",
+            rf"(?<!\w)({abbr})",
             lambda m: m.group(1).replace(".", "<DOT>"),
             protected,
             flags=re.IGNORECASE,
         )
 
-    # Dzielimy po . ! ? po których występuje spacja (i najlepiej wielka litera lub cyfra)
     parts = re.split(r"(?<=[.!?])\s+", protected)
 
-    # Przywracamy kropki i czyścimy puste elementy
-    return [part.replace("<DOT>", ".").strip() for part in parts if part.strip()]
+    result = []
+    for part in parts:
+        restored = part.replace("<DOT>", ".").replace("<ELLIPSIS>", "...").strip()
+        if restored:
+            result.append(restored)
+    return result
 
 
 def count_words(sentence: str) -> int:
@@ -152,64 +161,7 @@ def read_input_text() -> str:
     print("Wpisz lub wklej tekst po polsku (zakończ Ctrl+D):")
     return sys.stdin.read()
 
-def estimate_ai_probability(
-    burst_data: dict[str, float | int | list[int]],
-    perplexity: float,
-) -> dict[str, float | str]:
-    """
-    Zwraca orientacyjny, heurystyczny szacunek (w procentach) podobieństwa
-    tekstu do stylu AI na podstawie burstiness i perplexity.
-    To uproszczona reguła pokazowa, nie model klasyfikujący.
-    """
-    sentence_count = int(burst_data.get("sentence_count", 0))
-    burstiness = float(burst_data.get("burstiness", 0.0))
 
-    if sentence_count == 0 or perplexity <= 0:
-        return {
-            "ai_percent": 0.0,
-            "confidence": "brak danych",
-            "note": "Za mało danych, aby oszacować styl tekstu.",
-        }
-
-    # 1. Punktacja z burstiness: im niższe burstiness, tym bardziej równy rytm (bliżej AI)
-    # burstiness <= 0.25 -> ~85 pkt | burstiness >= 0.75 -> ~10 pkt
-    if burstiness <= 0.25:
-        burst_score = 85.0
-    elif burstiness >= 0.75:
-        burst_score = 10.0
-    else:
-        burst_score = 85.0 - ((burstiness - 0.25) / (0.75 - 0.25)) * 75.0
-
-    # 2. Punktacja z perplexity: bardzo niska perpleksja bywa bardziej "modelowa",
-    # bardzo wysoka częściej oznacza szum, nietypowy język lub człowieka
-    if perplexity <= 30.0:
-        ppl_score = 70.0
-    elif perplexity <= 60.0:
-        ppl_score = 55.0
-    elif perplexity <= 110.0:
-        ppl_score = 35.0
-    else:
-        ppl_score = 15.0
-
-    # Łączymy sygnały (burstiness ma tu większą wagę niż pojedyncze PPL z małego GPT-2)
-    raw_percent = (0.65 * burst_score) + (0.35 * ppl_score)
-
-    # Tłumienie skrajności przy bardzo krótkim tekście
-    if sentence_count < 4:
-        raw_percent = 50.0 + (raw_percent - 50.0) * 0.5
-        confidence = "niska (krótki tekst)"
-    elif sentence_count < 8:
-        confidence = "umiarkowana"
-    else:
-        confidence = "wyższa"
-
-    ai_percent = round(max(0.0, min(100.0, raw_percent)), 1)
-
-    return {
-        "ai_percent": ai_percent,
-        "confidence": confidence,
-        "note": "To tylko Szacunek! Traktuj jako wskazówkę, nie dowód.",
-    }
 
 def calculate_stylometry(text: str) -> dict[str, float | int]:
     """Liczy dodatkowe cechy stylometryczne na CPU (TTR, długość słów, interpunkcję)."""
@@ -238,25 +190,121 @@ def calculate_stylometry(text: str) -> dict[str, float | int]:
     }
 
 
+def estimate_ai_probability(
+    burst_data: dict[str, float | int | list[int]],
+    perplexity: float,
+    stylo_data: dict[str, float | int] | None = None,
+    ppl_spread: dict[str, float | int] | None = None,
+) -> dict[str, float | str]:
+    """
+    Zwraca orientacyjny, heurystyczny szacunek (0-100%) podobieństwa tekstu
+    do stylu AI na bazie burstiness, perplexity oraz cech stylometrycznych.
+    To nadal reguła pokazowa wymagająca kalibracji na zbiorze testowym.
+    """
+    sentence_count = int(burst_data.get("sentence_count", 0))
+    burstiness = float(burst_data.get("burstiness", 0.0))
+    stylo_data = stylo_data or {}
+    ppl_spread = ppl_spread or {}
+
+    if sentence_count == 0 or perplexity <= 0:
+        return {
+            "ai_percent": 0.0,
+            "confidence": "brak danych",
+            "note": "Za mało danych, aby oszacować styl tekstu.",
+        }
+
+    # 1. Burstiness: łagodniejsza krzywa, żeby ludzki tekst nie dostawał 65%+ z urzędu
+    # burstiness <= 0.18 -> ~80 pkt | burstiness >= 0.65 -> ~12 pkt
+    if burstiness <= 0.18:
+        burst_score = 80.0
+    elif burstiness >= 0.65:
+        burst_score = 12.0
+    else:
+        burst_score = 80.0 - ((burstiness - 0.18) / (0.65 - 0.18)) * 68.0
+
+    # 2. Perplexity z wczesnego polskiego GPT-2
+    if perplexity <= 25.0:
+        ppl_score = 62.0
+    elif perplexity <= 55.0:
+        ppl_score = 48.0
+    elif perplexity <= 110.0:
+        ppl_score = 32.0
+    else:
+        ppl_score = 18.0
+
+    # 3. Interpunkcja ekspresywna na 100 słów (żywszy styl zwykle obniża wynik AI)
+    punct_per_100 = float(stylo_data.get("punct_per_100_words", 0.0))
+    if punct_per_100 >= 6.0:
+        punct_score = 20.0
+    elif punct_per_100 >= 2.5:
+        punct_score = 40.0
+    else:
+        punct_score = 62.0
+
+    # 4. Rozrzut perplexity po zdaniach (mały rozrzut = bardziej równa reakcja modelu)
+    ppl_std = float(ppl_spread.get("ppl_std", 0.0))
+    if ppl_std > 0:
+        if ppl_std < 12.0:
+            spread_score = 65.0
+        elif ppl_std < 30.0:
+            spread_score = 45.0
+        else:
+            spread_score = 25.0
+    else:
+        spread_score = 50.0
+
+    raw_percent = (
+        0.45 * burst_score
+        + 0.25 * ppl_score
+        + 0.15 * punct_score
+        + 0.15 * spread_score
+    )
+
+    # Tłumienie skrajności dla krótkich tekstów
+    if sentence_count < 4:
+        raw_percent = 50.0 + (raw_percent - 50.0) * 0.5
+        confidence = "niska (krótki tekst)"
+    elif sentence_count < 8:
+        confidence = "umiarkowana"
+    else:
+        confidence = "wyższa"
+
+    ai_percent = round(max(0.0, min(100.0, raw_percent)), 1)
+
+    return {
+        "ai_percent": ai_percent,
+        "confidence": confidence,
+        "note": "To tylko szacunek! Traktuj jako wskazówkę.",
+    }
+
+
 def calculate_sentence_perplexity_spread(
     text: str,
     model_name: str = MODEL_NAME,
     max_sentences: int = 12,
 ) -> dict[str, float | int]:
     """
-    Liczy rozrzut perplexity po pojedynczych zdaniach (ograniczony do max_sentences),
-    aby nie zamulać CPU przy bardzo długich tekstach.
+    Liczy rozrzut perplexity po próbkach zdań rozłożonych równomiernie
+    po całym tekście (limit max_sentences chroni CPU na i5).
     """
     sentences = [s for s in split_sentences(text) if len(re.findall(r"\b\w+\b", s)) >= 3]
-    sample = sentences[:max_sentences]
+    total = len(sentences)
 
-    if len(sample) < 2:
+    if total < 2:
         return {
-            "sampled_sentences": len(sample),
+            "sampled_sentences": total,
             "ppl_min": 0.0,
             "ppl_max": 0.0,
             "ppl_std": 0.0,
         }
+
+    k = min(max_sentences, total)
+    if k == total:
+        sample = sentences
+    else:
+        # Równomierny wybór indeksów od początku do końca tekstu
+        indices = sorted({round(i * (total - 1) / (k - 1)) for i in range(k)})
+        sample = [sentences[idx] for idx in indices]
 
     values = [calculate_perplexity(s, model_name=model_name) for s in sample]
     values = [v for v in values if v > 0]
