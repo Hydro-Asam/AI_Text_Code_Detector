@@ -103,7 +103,7 @@ def _load_model(model_name: str = MODEL_NAME):
 
 
 def calculate_perplexity(text: str, model_name: str = MODEL_NAME) -> float:
-    """Liczy perplexity oczyszczonego tekstu dla polskiego modelu językowego."""
+    """Liczy perplexity oczyszczonego tekstu w oknach mieszczących się w limicie modelu."""
     cleaned = clean_text(text)
     if not cleaned:
         return 0.0
@@ -112,14 +112,31 @@ def calculate_perplexity(text: str, model_name: str = MODEL_NAME) -> float:
     encodings = tokenizer(cleaned, return_tensors="pt")
     input_ids = encodings["input_ids"]
 
-    if input_ids.shape[1] < 2:
+    total_tokens = input_ids.shape[1]
+    if total_tokens < 2:
         return 0.0
 
-    with torch.no_grad():
-        outputs = model(input_ids, labels=input_ids)
-        loss = outputs.loss
+    max_len = getattr(model.config, "n_positions", 1024) or 1024
+    stride = max_len
 
-    return round(math.exp(loss.item()), 2)
+    nll_sum = 0.0
+    token_count = 0
+
+    with torch.no_grad():
+        for start in range(0, total_tokens, stride):
+            chunk = input_ids[:, start : start + max_len]
+            if chunk.shape[1] < 2:
+                continue
+            outputs = model(chunk, labels=chunk)
+            num_valid = chunk.shape[1] - 1
+            nll_sum += outputs.loss.item() * num_valid
+            token_count += num_valid
+
+    if token_count == 0:
+        return 0.0
+
+    avg_nll = nll_sum / token_count
+    return round(math.exp(avg_nll), 2)
 
 
 def read_input_text() -> str:
@@ -192,6 +209,74 @@ def estimate_ai_probability(
         "ai_percent": ai_percent,
         "confidence": confidence,
         "note": "Szacunek heurystyczny — traktuj jako wskazówkę, nie dowód.",
+    }
+
+def calculate_stylometry(text: str) -> dict[str, float | int]:
+    """Liczy dodatkowe cechy stylometryczne na CPU (TTR, długość słów, interpunkcję)."""
+    cleaned = clean_text(text)
+    words = [w.lower() for w in re.findall(r"\b\w+\b", cleaned)]
+
+    if not words:
+        return {
+            "ttr": 0.0,
+            "avg_word_len": 0.0,
+            "punct_per_100_words": 0.0,
+        }
+
+    unique_words = set(words)
+    ttr = len(unique_words) / len(words)
+    avg_word_len = sum(len(w) for w in words) / len(words)
+
+    # Wtrącenia i żywsza interpunkcja (myślniki, dwukropki, średniki, nawiasy, !, ?)
+    expressive_punct = re.findall(r"[-–—:;()!?]", cleaned)
+    punct_per_100 = (len(expressive_punct) / len(words)) * 100.0
+
+    return {
+        "ttr": round(ttr, 4),
+        "avg_word_len": round(avg_word_len, 2),
+        "punct_per_100_words": round(punct_per_100, 2),
+    }
+
+
+def calculate_sentence_perplexity_spread(
+    text: str,
+    model_name: str = MODEL_NAME,
+    max_sentences: int = 12,
+) -> dict[str, float | int]:
+    """
+    Liczy rozrzut perplexity po pojedynczych zdaniach (ograniczony do max_sentences),
+    aby nie zamulać CPU przy bardzo długich tekstach.
+    """
+    sentences = [s for s in split_sentences(text) if len(re.findall(r"\b\w+\b", s)) >= 3]
+    sample = sentences[:max_sentences]
+
+    if len(sample) < 2:
+        return {
+            "sampled_sentences": len(sample),
+            "ppl_min": 0.0,
+            "ppl_max": 0.0,
+            "ppl_std": 0.0,
+        }
+
+    values = [calculate_perplexity(s, model_name=model_name) for s in sample]
+    values = [v for v in values if v > 0]
+
+    if len(values) < 2:
+        return {
+            "sampled_sentences": len(values),
+            "ppl_min": values[0] if values else 0.0,
+            "ppl_max": values[0] if values else 0.0,
+            "ppl_std": 0.0,
+        }
+
+    mean_v = sum(values) / len(values)
+    std_v = math.sqrt(sum((x - mean_v) ** 2 for x in values) / len(values))
+
+    return {
+        "sampled_sentences": len(values),
+        "ppl_min": round(min(values), 2),
+        "ppl_max": round(max(values), 2),
+        "ppl_std": round(std_v, 2),
     }
 
 

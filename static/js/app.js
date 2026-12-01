@@ -22,6 +22,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const resBurstiness = document.getElementById("res-burstiness");
     const resPerplexity = document.getElementById("res-perplexity");
     const resLog = document.getElementById("res-log");
+    const resTtr = document.getElementById("res-ttr");
+    const resWordLen = document.getElementById("res-word-len");
+    const resPplStd = document.getElementById("res-ppl-std");
 
     function updateEditorCounters() {
         const text = textInput.value;
@@ -87,13 +90,20 @@ document.addEventListener("DOMContentLoaded", () => {
             resStd.textContent = data.std_dev;
             resBurstiness.textContent = data.burstiness;
             resPerplexity.textContent = data.perplexity;
+            resTtr.textContent = data.ttr;
+            resWordLen.textContent = data.avg_word_len;
+            resPplStd.textContent = data.ppl_std;
 
             const timestamp = new Date().toLocaleTimeString("pl-PL");
             resLog.textContent =
-                `[${timestamp}] Zakończono analizę poprawnie.\n` +
+          `     [${timestamp}] Zakończono analizę poprawnie.\n` +
                 `Długości zdań (w słowach): [${data.lengths.join(", ")}]\n` +
-                `Średnia: ${data.mean} | Odchylenie std: ${data.std_dev} | ` +
+                `Średnia zdania: ${data.mean} | Std: ${data.std_dev} | ` +
                 `Burstiness: ${data.burstiness} | Perplexity: ${data.perplexity}\n` +
+                `TTR: ${data.ttr} | Śr. długość słowa: ${data.avg_word_len} | ` +
+                `Interpunkcja / 100 słów: ${data.punct_per_100_words}\n` +
+                `Rozrzut PPL (próbka ${data.sampled_sentences} zdań): min=${data.ppl_min}, ` +
+                `max=${data.ppl_max}, std=${data.ppl_std}\n` +
                 `Szacunek AI: ${data.ai_percent}% (${data.confidence})`;
         } catch (err) {
             showStatus("Błąd połączenia z lokalnym serwerem Flask.", true);
