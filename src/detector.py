@@ -5,17 +5,26 @@ import sys
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-MODEL_NAME = "sdadas/polish-gpt2-small"
+DEFAULT_MODEL_NAME = "speakleash/Bielik-4.5B-v3"
+MODEL_NAME = os.getenv("AI_DETECTOR_MODEL", DEFAULT_MODEL_NAME)
 
 _tokenizer = None
 _model = None
+_loaded_model_name = None
+_device = None
+
+
+def get_device() -> torch.device:
+    """Zwraca dostępne urządzenie obliczeniowe (CUDA jeśli dostępne, w przeciwnym razie CPU)."""
+    global _device
+    if _device is None:
+        _device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    return _device
 
 
 def clean_text(text: str) -> str:
     """Czyści tekst z podstawowych śmieci formatowania i nadmiarowych spacji."""
-    # Usuwamy znaczniki Markdown (*, _, `, #)
     cleaned = re.sub(r"[*_`#]+", "", text)
-    # Zamieniamy wielokrotne białe znaki (nowe linie, tabulatory, spacje) na pojedynczą spację
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned.strip()
 
@@ -29,20 +38,18 @@ def split_sentences(text: str) -> list[str]:
     if not cleaned:
         return []
 
-    # Najpierw wielokropki (np. ... lub ..), żeby nie rozrywały jednego zdania
     protected = re.sub(r"\.{2,}|…+", "<ELLIPSIS>", cleaned)
-
-    # Kropki w liczbach (np. 23.86, 10.000)
     protected = re.sub(r"(?<=\d)\.(?=\d)", "<DOT>", protected)
+    protected = re.sub(
+        r"(?:^|(?<=\s))(\d{1,3}|[a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ])\.(?=\s)",
+        r"\1<DOT>",
+        protected,
+    )
 
-    # Numeracja na początku lub po spacji (np. "1. Wstęp" lub "a. Punkt")
-    protected = re.sub(r"(?:^|(?<=\s))(\d{1,3}|[a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ])\.(?=\s)", r"\1<DOT>", protected)
-
-    # Typowe polskie skróty
     abbreviations = [
         r"np\.", r"tzn\.", r"itd\.", r"itp\.", r"ok\.", r"tj\.",
         r"godz\.", r"zł\.", r"dr\.", r"mgr\.", r"inż\.", r"prof\.",
-        r"ul\.", r"r\.", r"w\.", r"s\.", r"S\.A\.", r"Sp\."
+        r"ul\.", r"r\.", r"w\.", r"s\.", r"S\.A\.", r"Sp\.",
     ]
     for abbr in abbreviations:
         protected = re.sub(
@@ -100,32 +107,50 @@ def calculate_burstiness(text: str) -> dict[str, float | int | list[int]]:
     }
 
 
-def _load_model(model_name: str = MODEL_NAME):
-    """Ładuje tokenizer i model przy pierwszym wywołaniu."""
-    global _tokenizer, _model
-    if _tokenizer is None or _model is None:
-        print(f"[INFO] Ładuję model {model_name}...")
-        _tokenizer = AutoTokenizer.from_pretrained(model_name)
-        _model = AutoModelForCausalLM.from_pretrained(model_name)
+def _load_model(model_name: str | None = None):
+    """Ładuje tokenizer i model przy pierwszym wywołaniu lub po zmianie nazwy modelu."""
+    global _tokenizer, _model, _loaded_model_name
+
+    target_model = model_name or MODEL_NAME
+    device = get_device()
+
+    if _tokenizer is None or _model is None or _loaded_model_name != target_model:
+        dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+        print(f"[INFO] Ładuję model {target_model} na {device} ({dtype})...")
+        _tokenizer = AutoTokenizer.from_pretrained(target_model)
+        _model = AutoModelForCausalLM.from_pretrained(target_model, torch_dtype=dtype)
+        _model.to(device)
         _model.eval()
+        _loaded_model_name = target_model
+
     return _tokenizer, _model
 
 
-def calculate_perplexity(text: str, model_name: str = MODEL_NAME) -> float:
+def _get_max_context_length(model) -> int:
+    """Zwraca maksymalną długość okna kontekstowego dla modelu."""
+    for attr in ("max_position_embeddings", "n_positions", "seq_length"):
+        val = getattr(model.config, attr, None)
+        if isinstance(val, int) and val > 0:
+            return min(val, 2048)
+    return 1024
+
+
+def calculate_perplexity(text: str, model_name: str | None = None) -> float:
     """Liczy perplexity oczyszczonego tekstu w oknach mieszczących się w limicie modelu."""
     cleaned = clean_text(text)
     if not cleaned:
         return 0.0
 
     tokenizer, model = _load_model(model_name)
+    device = get_device()
     encodings = tokenizer(cleaned, return_tensors="pt")
-    input_ids = encodings["input_ids"]
+    input_ids = encodings["input_ids"].to(device)
 
     total_tokens = input_ids.shape[1]
     if total_tokens < 2:
         return 0.0
 
-    max_len = getattr(model.config, "n_positions", 1024) or 1024
+    max_len = _get_max_context_length(model)
     stride = max_len
 
     nll_sum = 0.0
@@ -162,7 +187,6 @@ def read_input_text() -> str:
     return sys.stdin.read()
 
 
-
 def calculate_stylometry(text: str) -> dict[str, float | int]:
     """Liczy dodatkowe cechy stylometryczne na CPU (TTR, długość słów, interpunkcję)."""
     cleaned = clean_text(text)
@@ -179,7 +203,6 @@ def calculate_stylometry(text: str) -> dict[str, float | int]:
     ttr = len(unique_words) / len(words)
     avg_word_len = sum(len(w) for w in words) / len(words)
 
-    # Wtrącenia i żywsza interpunkcja (myślniki, dwukropki, średniki, nawiasy, !, ?)
     expressive_punct = re.findall(r"[-–—:;()!?]", cleaned)
     punct_per_100 = (len(expressive_punct) / len(words)) * 100.0
 
@@ -213,8 +236,6 @@ def estimate_ai_probability(
             "note": "Za mało danych, aby oszacować styl tekstu.",
         }
 
-    # 1. Burstiness: łagodniejsza krzywa, żeby ludzki tekst nie dostawał 65%+ z urzędu
-    # burstiness <= 0.18 -> ~80 pkt | burstiness >= 0.65 -> ~12 pkt
     if burstiness <= 0.18:
         burst_score = 80.0
     elif burstiness >= 0.65:
@@ -222,7 +243,6 @@ def estimate_ai_probability(
     else:
         burst_score = 80.0 - ((burstiness - 0.18) / (0.65 - 0.18)) * 68.0
 
-    # 2. Perplexity z wczesnego polskiego GPT-2
     if perplexity <= 25.0:
         ppl_score = 62.0
     elif perplexity <= 55.0:
@@ -232,7 +252,6 @@ def estimate_ai_probability(
     else:
         ppl_score = 18.0
 
-    # 3. Interpunkcja ekspresywna na 100 słów (żywszy styl zwykle obniża wynik AI)
     punct_per_100 = float(stylo_data.get("punct_per_100_words", 0.0))
     if punct_per_100 >= 6.0:
         punct_score = 20.0
@@ -241,7 +260,6 @@ def estimate_ai_probability(
     else:
         punct_score = 62.0
 
-    # 4. Rozrzut perplexity po zdaniach (mały rozrzut = bardziej równa reakcja modelu)
     ppl_std = float(ppl_spread.get("ppl_std", 0.0))
     if ppl_std > 0:
         if ppl_std < 12.0:
@@ -260,7 +278,6 @@ def estimate_ai_probability(
         + 0.15 * spread_score
     )
 
-    # Tłumienie skrajności dla krótkich tekstów
     if sentence_count < 4:
         raw_percent = 50.0 + (raw_percent - 50.0) * 0.5
         confidence = "niska (krótki tekst)"
@@ -280,7 +297,7 @@ def estimate_ai_probability(
 
 def calculate_sentence_perplexity_spread(
     text: str,
-    model_name: str = MODEL_NAME,
+    model_name: str | None = None,
     max_sentences: int = 12,
 ) -> dict[str, float | int]:
     """
@@ -302,7 +319,6 @@ def calculate_sentence_perplexity_spread(
     if k == total:
         sample = sentences
     else:
-        # Równomierny wybór indeksów od początku do końca tekstu
         indices = sorted({round(i * (total - 1) / (k - 1)) for i in range(k)})
         sample = [sentences[idx] for idx in indices]
 
