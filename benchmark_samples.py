@@ -1,11 +1,12 @@
 import csv
+import re
 from pathlib import Path
+from src.classifier import predict_ai_score
 from src.detector import (
     calculate_burstiness,
     calculate_perplexity,
     calculate_sentence_perplexity_spread,
     calculate_stylometry,
-    estimate_ai_probability,
 )
 
 
@@ -18,6 +19,13 @@ def infer_label(filename: str) -> str:
     return "unknown"
 
 
+def natural_sort_key(path: Path) -> tuple[str, int, str]:
+    match = re.match(r"^([a-zA-Z]+)_(\d+)", path.stem)
+    if match:
+        return (match.group(1).lower(), int(match.group(2)), path.name.lower())
+    return (path.stem.lower(), 0, path.name.lower())
+
+
 def mean_of(rows: list[dict], key: str) -> float:
     vals = [float(r[key]) for r in rows if r.get(key) is not None]
     return round(sum(vals) / len(vals), 4) if vals else 0.0
@@ -25,7 +33,7 @@ def mean_of(rows: list[dict], key: str) -> float:
 
 def main() -> None:
     samples_dir = Path("samples")
-    files = sorted(samples_dir.glob("*.txt"))
+    files = sorted(samples_dir.glob("*.txt"), key=natural_sort_key)
 
     if not files:
         print("[INFO] Brak plików .txt w katalogu samples/. Wrzuć kilka próbek i spróbuj ponownie.")
@@ -43,7 +51,7 @@ def main() -> None:
         ppl = calculate_perplexity(text)
         stylo = calculate_stylometry(text)
         spread = calculate_sentence_perplexity_spread(text)
-        est = estimate_ai_probability(burst, ppl, stylo, spread)
+        est = predict_ai_score(burst, ppl, stylo, spread)
 
         rows.append(
             {

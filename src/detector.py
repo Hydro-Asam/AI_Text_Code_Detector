@@ -118,7 +118,7 @@ def _load_model(model_name: str | None = None):
         dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
         print(f"[INFO] Ładuję model {target_model} na {device} ({dtype})...")
         _tokenizer = AutoTokenizer.from_pretrained(target_model)
-        _model = AutoModelForCausalLM.from_pretrained(target_model, torch_dtype=dtype)
+        _model = AutoModelForCausalLM.from_pretrained(target_model, dtype=dtype)
         _model.to(device)
         _model.eval()
         _loaded_model_name = target_model
@@ -170,7 +170,10 @@ def calculate_perplexity(text: str, model_name: str | None = None) -> float:
         return 0.0
 
     avg_nll = nll_sum / token_count
-    return round(math.exp(avg_nll), 2)
+    ppl = math.exp(avg_nll)
+    if math.isnan(ppl) or math.isinf(ppl):
+        return 0.0
+    return round(ppl, 2)
 
 
 def read_input_text() -> str:
@@ -220,9 +223,8 @@ def estimate_ai_probability(
     ppl_spread: dict[str, float | int] | None = None,
 ) -> dict[str, float | str]:
     """
-    Zwraca orientacyjny, heurystyczny szacunek (0-100%) podobieństwa tekstu
-    do stylu AI na bazie burstiness, perplexity oraz cech stylometrycznych.
-    To nadal reguła pokazowa wymagająca kalibracji na zbiorze testowym.
+    Awaryjna heurystyka (0-100%) dopasowana orientacyjnie do skali Bielik-4.5B-v3.
+    Główną predykcję w aplikacji wykonuje jednak wytrenowany klasyfikator w src/classifier.py.
     """
     sentence_count = int(burst_data.get("sentence_count", 0))
     burstiness = float(burst_data.get("burstiness", 0.0))
@@ -236,35 +238,35 @@ def estimate_ai_probability(
             "note": "Za mało danych, aby oszacować styl tekstu.",
         }
 
-    if burstiness <= 0.18:
-        burst_score = 80.0
-    elif burstiness >= 0.65:
-        burst_score = 12.0
+    if burstiness <= 0.24:
+        burst_score = 78.0
+    elif burstiness >= 0.60:
+        burst_score = 18.0
     else:
-        burst_score = 80.0 - ((burstiness - 0.18) / (0.65 - 0.18)) * 68.0
+        burst_score = 78.0 - ((burstiness - 0.24) / (0.60 - 0.24)) * 60.0
 
-    if perplexity <= 25.0:
+    if perplexity <= 5.5:
         ppl_score = 62.0
-    elif perplexity <= 55.0:
+    elif perplexity <= 11.0:
         ppl_score = 48.0
-    elif perplexity <= 110.0:
+    elif perplexity <= 20.0:
         ppl_score = 32.0
     else:
         ppl_score = 18.0
 
     punct_per_100 = float(stylo_data.get("punct_per_100_words", 0.0))
-    if punct_per_100 >= 6.0:
-        punct_score = 20.0
+    if punct_per_100 >= 5.0:
+        punct_score = 22.0
     elif punct_per_100 >= 2.5:
-        punct_score = 40.0
+        punct_score = 42.0
     else:
         punct_score = 62.0
 
     ppl_std = float(ppl_spread.get("ppl_std", 0.0))
     if ppl_std > 0:
-        if ppl_std < 12.0:
-            spread_score = 65.0
-        elif ppl_std < 30.0:
+        if ppl_std < 15.0:
+            spread_score = 62.0
+        elif ppl_std < 60.0:
             spread_score = 45.0
         else:
             spread_score = 25.0
@@ -291,7 +293,7 @@ def estimate_ai_probability(
     return {
         "ai_percent": ai_percent,
         "confidence": confidence,
-        "note": "To tylko szacunek! Traktuj jako wskazówkę.",
+        "note": "Heurystyka zapasowa (uruchom train.py, aby użyć skalibrowanego klasyfikatora).",
     }
 
 
@@ -302,9 +304,9 @@ def calculate_sentence_perplexity_spread(
 ) -> dict[str, float | int]:
     """
     Liczy rozrzut perplexity po próbkach zdań rozłożonych równomiernie
-    po całym tekście (limit max_sentences chroni CPU na i5).
+    po całym tekście (limit max_sentences chroni CPU).
     """
-    sentences = [s for s in split_sentences(text) if len(re.findall(r"\b\w+\b", s)) >= 3]
+    sentences = [s for s in split_sentences(text) if len(re.findall(r"\b\w+\b", s)) >= 4]
     total = len(sentences)
 
     if total < 2:

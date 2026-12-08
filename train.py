@@ -17,10 +17,19 @@ FEATURE_COLUMNS = [
 ]
 
 
+def build_pipeline() -> Pipeline:
+    return Pipeline(
+        [
+            ("scaler", StandardScaler()),
+            ("clf", LogisticRegression(C=0.5, max_iter=1000, random_state=42)),
+        ]
+    )
+
+
 def main() -> None:
     csv_path = Path("samples_metrics.csv")
     if not csv_path.exists():
-        print("[BŁĄD] Nie znaleziono samples_metrics.csv. Najpierw uruchom Etap 2.")
+        print("[BŁĄD] Nie znaleziono samples_metrics.csv. Najpierw uruchom benchmark_samples.py.")
         return
 
     rows = []
@@ -40,15 +49,12 @@ def main() -> None:
 
     loo = LeaveOneOut()
     correct = 0
+    fp = 0
+    fn = 0
 
     print("\n--- WALIDACJA LEAVE-ONE-OUT (uczciwy test na każdej próbce) ---")
     for train_idx, test_idx in loo.split(x):
-        pipe = Pipeline(
-            [
-                ("scaler", StandardScaler()),
-                ("clf", LogisticRegression(C=0.5, max_iter=1000, random_state=42)),
-            ]
-        )
+        pipe = build_pipeline()
         pipe.fit(x[train_idx], y[train_idx])
         prob_ai = float(pipe.predict_proba(x[test_idx])[0][1])
         pred = 1 if prob_ai >= 0.5 else 0
@@ -56,6 +62,10 @@ def main() -> None:
         is_ok = pred == true_label
         if is_ok:
             correct += 1
+        elif pred == 1 and true_label == 0:
+            fp += 1
+        else:
+            fn += 1
 
         idx = int(test_idx[0])
         pred_name = "AI" if pred == 1 else "HUMAN"
@@ -66,22 +76,16 @@ def main() -> None:
         )
 
     acc = (correct / len(y)) * 100.0
-    print(f"\nWynik LOO: {correct}/{len(y)} ({acc:.1f}%)")
+    print(f"\nWynik LOO: {correct}/{len(y)} ({acc:.1f}%) | Fałszywe alarmy (HUMAN->AI): {fp} | Przepuszczone AI (AI->HUMAN): {fn}")
 
-    # Trening końcowego modelu na wszystkich próbkach z CSV
-    final_model = Pipeline(
-        [
-            ("scaler", StandardScaler()),
-            ("clf", LogisticRegression(C=0.5, max_iter=1000, random_state=42)),
-        ]
-    )
+    final_model = build_pipeline()
     final_model.fit(x, y)
 
     out_dir = Path("models")
     out_dir.mkdir(exist_ok=True)
     out_file = out_dir / "ai_classifier.joblib"
     joblib.dump(final_model, out_file)
-    print(f"[OK] Zapisano model do: {out_file}")
+    print(f"[OK] Zapisano skalibrowany model do: {out_file}")
 
 
 if __name__ == "__main__":
