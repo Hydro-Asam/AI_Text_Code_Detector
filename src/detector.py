@@ -74,8 +74,22 @@ def count_words(sentence: str) -> int:
     return len(re.findall(r"\b\w+\b", sentence))
 
 
+def _percentile(sorted_vals: list[float], q: float) -> float:
+    """Prosty percentyl liniowy bez zewnętrznych zależności."""
+    if not sorted_vals:
+        return 0.0
+    if len(sorted_vals) == 1:
+        return float(sorted_vals[0])
+    pos = q * (len(sorted_vals) - 1)
+    low = math.floor(pos)
+    high = math.ceil(pos)
+    if low == high:
+        return float(sorted_vals[low])
+    return float(sorted_vals[low] + (sorted_vals[high] - sorted_vals[low]) * (pos - low))
+
+
 def calculate_burstiness(text: str) -> dict[str, float | int | list[int]]:
-    """Liczy podstawowe metryki burstiness na bazie długości zdań (w słowach)."""
+    """Liczy metryki burstiness oraz rytmu długości zdań (w słowach)."""
     sentences = split_sentences(text)
     lengths = [count_words(s) for s in sentences if count_words(s) > 0]
 
@@ -87,6 +101,8 @@ def calculate_burstiness(text: str) -> dict[str, float | int | list[int]]:
             "mean": 0.0,
             "std_dev": 0.0,
             "burstiness": 0.0,
+            "short_sent_ratio": 0.0,
+            "len_iqr": 0.0,
         }
 
     word_count = sum(lengths)
@@ -97,12 +113,20 @@ def calculate_burstiness(text: str) -> dict[str, float | int | list[int]]:
     std_dev = math.sqrt(variance)
     burstiness = (std_dev / mean) if mean > 0 else 0.0
 
+    short_count = sum(1 for x in lengths if x <= 8)
+    short_sent_ratio = short_count / sentence_count
+
+    sorted_lens = sorted(float(x) for x in lengths)
+    len_iqr = _percentile(sorted_lens, 0.75) - _percentile(sorted_lens, 0.25)
+
     return {
         "sentence_count": sentence_count,
         "lengths": lengths,
         "mean": round(mean, 2),
         "std_dev": round(std_dev, 2),
         "burstiness": round(burstiness, 4),
+        "short_sent_ratio": round(short_sent_ratio, 4),
+        "len_iqr": round(len_iqr, 2),
         "word_count": word_count,
     }
 
@@ -191,7 +215,7 @@ def read_input_text() -> str:
 
 
 def calculate_stylometry(text: str) -> dict[str, float | int]:
-    """Liczy dodatkowe cechy stylometryczne na CPU (TTR, długość słów, interpunkcję)."""
+    """Liczy cechy stylometryczne na CPU (TTR, długość słów, rozbita interpunkcja)."""
     cleaned = clean_text(text)
     words = [w.lower() for w in re.findall(r"\b\w+\b", cleaned)]
 
@@ -200,6 +224,8 @@ def calculate_stylometry(text: str) -> dict[str, float | int]:
             "ttr": 0.0,
             "avg_word_len": 0.0,
             "punct_per_100_words": 0.0,
+            "dash_colon_100": 0.0,
+            "excl_quest_100": 0.0,
         }
 
     unique_words = set(words)
@@ -207,12 +233,75 @@ def calculate_stylometry(text: str) -> dict[str, float | int]:
     avg_word_len = sum(len(w) for w in words) / len(words)
 
     expressive_punct = re.findall(r"[-–—:;()!?]", cleaned)
+    dash_colon = re.findall(r"[-–—:;]", cleaned)
+    excl_quest = re.findall(r"[!?]", cleaned)
+
     punct_per_100 = (len(expressive_punct) / len(words)) * 100.0
+    dash_colon_100 = (len(dash_colon) / len(words)) * 100.0
+    excl_quest_100 = (len(excl_quest) / len(words)) * 100.0
 
     return {
         "ttr": round(ttr, 4),
         "avg_word_len": round(avg_word_len, 2),
         "punct_per_100_words": round(punct_per_100, 2),
+        "dash_colon_100": round(dash_colon_100, 2),
+        "excl_quest_100": round(excl_quest_100, 2),
+    }
+
+
+def calculate_sentence_perplexity_spread(
+    text: str,
+    model_name: str | None = None,
+    max_sentences: int = 8,
+) -> dict[str, float | int]:
+    """
+    Liczy rozrzut perplexity po próbkach zdań rozłożonych równomiernie
+    po całym tekście (limit max_sentences chroni CPU na dłuższym wejściu).
+    """
+    sentences = [s for s in split_sentences(text) if len(re.findall(r"\b\w+\b", s)) >= 4]
+    total = len(sentences)
+
+    if total < 2:
+        return {
+            "sampled_sentences": total,
+            "ppl_min": 0.0,
+            "ppl_max": 0.0,
+            "ppl_std": 0.0,
+            "log_ppl_std": 0.0,
+        }
+
+    k = min(max_sentences, total)
+    if k == total:
+        sample = sentences
+    else:
+        indices = sorted({round(i * (total - 1) / (k - 1)) for i in range(k)})
+        sample = [sentences[idx] for idx in indices]
+
+    values = [calculate_perplexity(s, model_name=model_name) for s in sample]
+    values = [v for v in values if v > 0]
+
+    if len(values) < 2:
+        return {
+            "sampled_sentences": len(values),
+            "ppl_min": values[0] if values else 0.0,
+            "ppl_max": values[0] if values else 0.0,
+            "ppl_std": 0.0,
+            "log_ppl_std": 0.0,
+        }
+
+    mean_v = sum(values) / len(values)
+    std_v = math.sqrt(sum((x - mean_v) ** 2 for x in values) / len(values))
+
+    log_vals = [math.log1p(v) for v in values]
+    mean_log = sum(log_vals) / len(log_vals)
+    log_std = math.sqrt(sum((x - mean_log) ** 2 for x in log_vals) / len(log_vals))
+
+    return {
+        "sampled_sentences": len(values),
+        "ppl_min": round(min(values), 2),
+        "ppl_max": round(max(values), 2),
+        "ppl_std": round(std_v, 2),
+        "log_ppl_std": round(log_std, 4),
     }
 
 
@@ -222,10 +311,7 @@ def estimate_ai_probability(
     stylo_data: dict[str, float | int] | None = None,
     ppl_spread: dict[str, float | int] | None = None,
 ) -> dict[str, float | str]:
-    """
-    Awaryjna heurystyka (0-100%) dopasowana orientacyjnie do skali Bielik-4.5B-v3.
-    Główną predykcję w aplikacji wykonuje jednak wytrenowany klasyfikator w src/classifier.py.
-    """
+    """Awaryjna heurystyka (0-100%) dopasowana orientacyjnie do skali Bielik-4.5B-v3."""
     sentence_count = int(burst_data.get("sentence_count", 0))
     burstiness = float(burst_data.get("burstiness", 0.0))
     stylo_data = stylo_data or {}
@@ -254,19 +340,19 @@ def estimate_ai_probability(
     else:
         ppl_score = 18.0
 
-    punct_per_100 = float(stylo_data.get("punct_per_100_words", 0.0))
-    if punct_per_100 >= 5.0:
-        punct_score = 22.0
-    elif punct_per_100 >= 2.5:
-        punct_score = 42.0
+    dash_colon_100 = float(stylo_data.get("dash_colon_100", 0.0))
+    if dash_colon_100 >= 3.0:
+        punct_score = 25.0
+    elif dash_colon_100 >= 1.2:
+        punct_score = 45.0
     else:
         punct_score = 62.0
 
-    ppl_std = float(ppl_spread.get("ppl_std", 0.0))
-    if ppl_std > 0:
-        if ppl_std < 15.0:
+    log_ppl_std = float(ppl_spread.get("log_ppl_std", 0.0))
+    if log_ppl_std > 0:
+        if log_ppl_std < 0.7:
             spread_score = 62.0
-        elif ppl_std < 60.0:
+        elif log_ppl_std < 1.6:
             spread_score = 45.0
         else:
             spread_score = 25.0
@@ -295,73 +381,3 @@ def estimate_ai_probability(
         "confidence": confidence,
         "note": "Heurystyka zapasowa (uruchom train.py, aby użyć skalibrowanego klasyfikatora).",
     }
-
-
-def calculate_sentence_perplexity_spread(
-    text: str,
-    model_name: str | None = None,
-    max_sentences: int = 12,
-) -> dict[str, float | int]:
-    """
-    Liczy rozrzut perplexity po próbkach zdań rozłożonych równomiernie
-    po całym tekście (limit max_sentences chroni CPU).
-    """
-    sentences = [s for s in split_sentences(text) if len(re.findall(r"\b\w+\b", s)) >= 4]
-    total = len(sentences)
-
-    if total < 2:
-        return {
-            "sampled_sentences": total,
-            "ppl_min": 0.0,
-            "ppl_max": 0.0,
-            "ppl_std": 0.0,
-        }
-
-    k = min(max_sentences, total)
-    if k == total:
-        sample = sentences
-    else:
-        indices = sorted({round(i * (total - 1) / (k - 1)) for i in range(k)})
-        sample = [sentences[idx] for idx in indices]
-
-    values = [calculate_perplexity(s, model_name=model_name) for s in sample]
-    values = [v for v in values if v > 0]
-
-    if len(values) < 2:
-        return {
-            "sampled_sentences": len(values),
-            "ppl_min": values[0] if values else 0.0,
-            "ppl_max": values[0] if values else 0.0,
-            "ppl_std": 0.0,
-        }
-
-    mean_v = sum(values) / len(values)
-    std_v = math.sqrt(sum((x - mean_v) ** 2 for x in values) / len(values))
-
-    return {
-        "sampled_sentences": len(values),
-        "ppl_min": round(min(values), 2),
-        "ppl_max": round(max(values), 2),
-        "ppl_std": round(std_v, 2),
-    }
-
-
-if __name__ == "__main__":
-    user_text = read_input_text()
-
-    if not user_text.strip():
-        print("Nie podano żadnego tekstu — nic nie policzono.")
-    else:
-        burst = calculate_burstiness(user_text)
-        ppl = calculate_perplexity(user_text)
-        ai_estimate = estimate_ai_probability(burst, ppl)
-
-        print("\n--- WYNIK ---")
-        print("Liczba zdań:", burst["sentence_count"])
-        print("Długości zdań (słowa):", burst["lengths"])
-        print("Średnia długość:", burst["mean"])
-        print("Odchylenie std:", burst["std_dev"])
-        print("Burstiness:", burst["burstiness"])
-        print("Perplexity:", ppl)
-        print(f"Szacunek AI: {ai_estimate['ai_percent']}% ({ai_estimate['confidence']})")
-        print("Uwaga:", ai_estimate["note"])

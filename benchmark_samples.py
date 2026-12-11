@@ -62,11 +62,16 @@ def main() -> None:
                 "mean_len": burst["mean"],
                 "std_len": burst["std_dev"],
                 "burstiness": burst["burstiness"],
+                "short_sent_ratio": burst["short_sent_ratio"],
+                "len_iqr": burst["len_iqr"],
                 "perplexity": ppl,
                 "ttr": stylo["ttr"],
                 "avg_word_len": stylo["avg_word_len"],
                 "punct_100": stylo["punct_per_100_words"],
+                "dash_colon_100": stylo["dash_colon_100"],
+                "excl_quest_100": stylo["excl_quest_100"],
                 "ppl_std": spread["ppl_std"],
+                "log_ppl_std": spread["log_ppl_std"],
                 "ai_percent": est["ai_percent"],
             }
         )
@@ -77,15 +82,15 @@ def main() -> None:
 
     print(
         f"\n{'PLIK':<18} | {'ETYKIETA':<7} | {'SŁÓW':>5} | {'AI%':>5} | "
-        f"{'BURST':>6} | {'PPL':>6} | {'TTR':>6} | {'PPL_STD':>7}"
+        f"{'BURST':>6} | {'PPL':>6} | {'SHORT':>6} | {'LOG_STD':>7}"
     )
-    print("-" * 82)
+    print("-" * 86)
 
     for r in rows:
         print(
             f"{r['file']:<18} | {r['label']:<7} | {r['words']:>5} | {r['ai_percent']:>4.1f}% | "
             f"{float(r['burstiness']):>6.4f} | {float(r['perplexity']):>6.2f} | "
-            f"{float(r['ttr']):>6.4f} | {float(r['ppl_std']):>7.2f}"
+            f"{float(r['short_sent_ratio']):>6.3f} | {float(r['log_ppl_std']):>7.4f}"
         )
 
     for grp in ("human", "ai"):
@@ -96,10 +101,9 @@ def main() -> None:
                 f"AI%={mean_of(grp_rows, 'ai_percent'):.1f}% | "
                 f"Burstiness={mean_of(grp_rows, 'burstiness'):.4f} | "
                 f"PPL={mean_of(grp_rows, 'perplexity'):.2f} | "
-                f"TTR={mean_of(grp_rows, 'ttr'):.4f} | "
-                f"AvgWordLen={mean_of(grp_rows, 'avg_word_len'):.2f} | "
-                f"Punct100={mean_of(grp_rows, 'punct_100'):.2f} | "
-                f"PPL_std={mean_of(grp_rows, 'ppl_std'):.2f}"
+                f"ShortRatio={mean_of(grp_rows, 'short_sent_ratio'):.3f} | "
+                f"DashColon100={mean_of(grp_rows, 'dash_colon_100'):.2f} | "
+                f"LogPPL_std={mean_of(grp_rows, 'log_ppl_std'):.4f}"
             )
 
     csv_path = Path("samples_metrics.csv")

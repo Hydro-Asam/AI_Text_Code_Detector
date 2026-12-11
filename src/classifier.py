@@ -8,19 +8,27 @@ from sklearn.preprocessing import StandardScaler
 
 MODEL_PATH = Path("models/ai_classifier.joblib")
 
+FEATURE_COLUMNS: list[str] = [
+    "burstiness",
+    "perplexity",
+    "short_sent_ratio",
+    "dash_colon_100",
+    "log_ppl_std",
+]
+
 # Dane startowe dopasowane orientacyjnie do skali Bielik-4.5B-v3
 # (używane tylko wtedy, gdy brakuje wytrenowanego pliku models/ai_classifier.joblib)
 _BOOTSTRAP_DATA: list[tuple[list[float], int]] = [
-    ([0.65, 11.9, 0.81, 5.5, 4.8, 63.8], 0),
-    ([0.59, 7.4, 0.89, 5.4, 4.5, 12.8], 0),
-    ([0.51, 7.6, 0.65, 5.7, 4.1, 88.4], 0),
-    ([0.48, 30.1, 0.72, 5.6, 5.1, 290.9], 0),
-    ([0.49, 6.5, 0.68, 5.8, 3.9, 23.8], 0),
-    ([0.24, 4.4, 0.83, 6.2, 2.2, 17.8], 1),
-    ([0.25, 6.4, 0.80, 6.3, 2.4, 24.5], 1),
-    ([0.14, 10.7, 0.78, 6.1, 1.9, 7.8], 1),
-    ([0.24, 8.6, 0.74, 6.2, 2.1, 6.4], 1),
-    ([0.28, 8.9, 0.82, 6.1, 2.6, 49.4], 1),
+    ([0.65, 11.9, 0.35, 2.4, 1.85], 0),
+    ([0.59, 7.4, 0.30, 2.1, 1.15], 0),
+    ([0.51, 7.6, 0.28, 1.9, 2.05], 0),
+    ([0.48, 30.1, 0.25, 2.6, 2.90], 0),
+    ([0.49, 6.5, 0.22, 1.8, 1.40], 0),
+    ([0.24, 4.4, 0.08, 0.7, 1.25], 1),
+    ([0.25, 6.4, 0.10, 0.9, 1.45], 1),
+    ([0.14, 10.7, 0.05, 0.5, 0.95], 1),
+    ([0.24, 8.6, 0.12, 0.8, 0.85], 1),
+    ([0.28, 8.9, 0.11, 1.1, 1.75], 1),
 ]
 
 _pipeline: Pipeline | None = None
@@ -34,14 +42,22 @@ def build_feature_vector(
     stylo_data: dict,
     ppl_spread: dict,
 ) -> list[float]:
-    return [
-        float(burst_data.get("burstiness", 0.0)),
-        float(perplexity or 0.0),
-        float(stylo_data.get("ttr", 0.0)),
-        float(stylo_data.get("avg_word_len", 0.0)),
-        float(stylo_data.get("punct_per_100_words", 0.0)),
-        float(ppl_spread.get("ppl_std", 0.0)),
-    ]
+    ppl_std = float(ppl_spread.get("ppl_std", 0.0))
+    raw_log_std = ppl_spread.get("log_ppl_std")
+    log_ppl_std = (
+        float(raw_log_std)
+        if raw_log_std is not None
+        else (math.log1p(ppl_std) if ppl_std > 0 else 0.0)
+    )
+
+    feature_map = {
+        "burstiness": float(burst_data.get("burstiness", 0.0)),
+        "perplexity": float(perplexity or 0.0),
+        "short_sent_ratio": float(burst_data.get("short_sent_ratio", 0.0)),
+        "dash_colon_100": float(stylo_data.get("dash_colon_100", 0.0)),
+        "log_ppl_std": log_ppl_std,
+    }
+    return [feature_map[col] for col in FEATURE_COLUMNS]
 
 
 def _get_model() -> tuple[Pipeline, str]:
@@ -61,7 +77,7 @@ def _get_model() -> tuple[Pipeline, str]:
         pipe = Pipeline(
             [
                 ("scaler", StandardScaler()),
-                ("clf", LogisticRegression(C=0.5, max_iter=1000, random_state=42)),
+                ("clf", LogisticRegression(C=0.35, max_iter=1000, random_state=42)),
             ]
         )
         pipe.fit(x_train, y_train)
@@ -108,5 +124,5 @@ def predict_ai_score(
         "ai_percent": ai_percent,
         "confidence": confidence,
         "model_type": source,
-        "note": f"Wynik na bazie cech stylometrycznych i Bielik-4.5B-v3 ({source}).",
+        "note": f"Wynik na bazie cech rytmu, interpunkcji i Bielik-4.5B-v3 ({source}).",
     }
