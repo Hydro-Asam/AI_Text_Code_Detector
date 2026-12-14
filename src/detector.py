@@ -252,7 +252,7 @@ def calculate_stylometry(text: str) -> dict[str, float | int]:
 def calculate_sentence_perplexity_spread(
     text: str,
     model_name: str | None = None,
-    max_sentences: int = 8,
+    max_sentences: int = 4,
 ) -> dict[str, float | int]:
     """
     Liczy rozrzut perplexity po próbkach zdań rozłożonych równomiernie
